@@ -10,61 +10,107 @@ ApplicationWindow {
     height: 900
     minimumWidth: 1050
     minimumHeight: 700
-
-    title: "NEXUS-CALC | Scientific Calculator"
+    title: "NEXUS-CALC | Scientific Workspace"
 
     property bool darkTheme: true
+    property int currentPage: 0
+
     property color backgroundColor: darkTheme ? "#0B1020" : "#F2F5FA"
-    property color panelColor: darkTheme ? "#121A2B" : "#FFFFFF"
-    property color secondaryColor: darkTheme ? "#1A263B" : "#E9EEF6"
+    property color panelColor: darkTheme ? "#121B2D" : "#FFFFFF"
+    property color secondaryColor: darkTheme ? "#1B2940" : "#EDF1F8"
     property color foregroundColor: darkTheme ? "#F1F5FC" : "#172033"
-    property color mutedColor: darkTheme ? "#8492AA" : "#69758A"
-    property color accentColor: "#6C8CFF"
-    property color borderColor: darkTheme ? "#26344D" : "#DCE3EF"
+    property color mutedColor: darkTheme ? "#91A0B8" : "#68758A"
+    property color accentColor: "#7895FF"
+    property color borderColor: darkTheme ? "#293952" : "#DCE3EF"
 
     property string expression: ""
 
-    function appendText(value) {
-        expression += value
-        inputField.text = expression
-        inputField.cursorPosition = inputField.text.length
+    function showResponse(response) {
+        if (response.success) {
+            outputLabel.text = response.result
+            statusLabel.text = "محاسبه با موفقیت انجام شد"
+            statusLabel.color = "#35C99A"
+        } else {
+            outputLabel.text = "—"
+            statusLabel.text = response.error
+            statusLabel.color = "#F07878"
+        }
     }
 
-    function clearInput() {
-        expression = ""
-        inputField.text = ""
-        resultLabel.text = "0"
-        errorLabel.text = ""
-    }
-
-    function runCalculation() {
+    function runCalculator() {
         if (expression.trim().length === 0)
             return
+        showResponse(backend.calculate(expression))
+    }
 
-        let response = backend.calculate(expression)
-
-        if (response.success) {
-            resultLabel.text = response.result
-            errorLabel.text = ""
-        } else {
-            errorLabel.text = response.error
+    function runOperation(operation, input, variable, parameter) {
+        if (input.trim().length === 0) {
+            statusLabel.text = "ابتدا عبارت ریاضی را وارد کن."
+            statusLabel.color = "#F07878"
+            return
         }
+        showResponse(backend.runSymbolic(operation, input, variable, parameter))
+    }
+
+    function appendText(value) {
+        expression += value
+        calculatorInput.text = expression
+        calculatorInput.cursorPosition = calculatorInput.text.length
+    }
+
+    function clearCalculator() {
+        expression = ""
+        calculatorInput.text = ""
+        outputLabel.text = "0"
+        statusLabel.text = ""
     }
 
     color: backgroundColor
 
-    Rectangle {
-        anchors.fill: parent
-        color: backgroundColor
+    component ActionButton: Button {
+        id: actionButton
+        property color buttonColor: accentColor
+        property color textColor: "white"
+
+        background: Rectangle {
+            radius: 9
+            color: actionButton.down ? Qt.darker(actionButton.buttonColor, 1.15)
+                                     : actionButton.buttonColor
+        }
+
+        contentItem: Text {
+            text: actionButton.text
+            color: actionButton.textColor
+            font.pixelSize: 13
+            font.bold: true
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+    }
+
+    component InputField: TextField {
+        color: foregroundColor
+        placeholderTextColor: mutedColor
+        font.pixelSize: 16
+        selectByMouse: true
+        leftPadding: 14
+        rightPadding: 14
+
+        background: Rectangle {
+            radius: 9
+            color: secondaryColor
+            border.width: 1
+            border.color: parent.activeFocus ? accentColor : borderColor
+        }
     }
 
     RowLayout {
         anchors.fill: parent
         spacing: 0
 
-        // Sidebar
         Rectangle {
-            Layout.preferredWidth: 235
+            Layout.preferredWidth: 238
             Layout.fillHeight: true
             color: panelColor
             border.color: borderColor
@@ -73,22 +119,22 @@ ApplicationWindow {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 20
-                spacing: 22
+                spacing: 18
 
                 RowLayout {
-                    spacing: 10
+                    spacing: 11
 
                     Rectangle {
-                        width: 38
-                        height: 38
-                        radius: 11
-                        color: "#263D78"
+                        width: 42
+                        height: 42
+                        radius: 12
+                        color: "#304B91"
 
                         Text {
                             anchors.centerIn: parent
                             text: "N"
                             color: "white"
-                            font.pixelSize: 23
+                            font.pixelSize: 25
                             font.bold: true
                         }
                     }
@@ -99,16 +145,16 @@ ApplicationWindow {
                         Text {
                             text: "NEXUS"
                             color: foregroundColor
-                            font.pixelSize: 19
+                            font.pixelSize: 20
                             font.bold: true
                             font.letterSpacing: 2
                         }
 
                         Text {
-                            text: "SCIENTIFIC"
+                            text: "SCIENTIFIC WORKSPACE"
                             color: mutedColor
-                            font.pixelSize: 9
-                            font.letterSpacing: 2
+                            font.pixelSize: 8
+                            font.letterSpacing: 1.2
                         }
                     }
                 }
@@ -131,44 +177,45 @@ ApplicationWindow {
                     model: [
                         ["⌗", "Calculator"],
                         ["ƒ", "Equation Solver"],
-                        ["⌁", "Graphing"],
-                        ["▦", "Matrices"],
-                        ["∫", "Calculus"],
-                        ["↔", "Unit Converter"]
+                        ["∑", "Symbolic Algebra"],
+                        ["∫", "Calculus"]
                     ]
 
-                    delegate: Rectangle {
+                    delegate: Button {
                         Layout.fillWidth: true
-                        height: 43
-                        radius: 9
-                        color: index === 0
-                               ? (darkTheme ? "#24365D" : "#E6EDFF")
-                               : "transparent"
+                        Layout.preferredHeight: 45
+                        text: modelData[1]
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
+                        background: Rectangle {
+                            radius: 9
+                            color: currentPage === index
+                                   ? (darkTheme ? "#263B65" : "#E5ECFF")
+                                   : "transparent"
+                        }
+
+                        contentItem: RowLayout {
                             spacing: 13
 
                             Text {
                                 text: modelData[0]
-                                color: index === 0 ? accentColor : mutedColor
-                                font.pixelSize: 20
+                                color: currentPage === index ? accentColor : mutedColor
+                                font.pixelSize: 21
                             }
 
                             Text {
                                 text: modelData[1]
-                                color: index === 0 ? foregroundColor : mutedColor
-                                font.pixelSize: 13
-                                font.weight: index === 0 ? Font.DemiBold : Font.Normal
+                                color: currentPage === index ? foregroundColor : mutedColor
+                                font.pixelSize: 12
+                                font.bold: currentPage === index
+                                Layout.fillWidth: true
                             }
                         }
+
+                        onClicked: currentPage = index
                     }
                 }
 
-                Item {
-                    Layout.fillHeight: true
-                }
+                Item { Layout.fillHeight: true }
 
                 Rectangle {
                     Layout.fillWidth: true
@@ -179,8 +226,7 @@ ApplicationWindow {
                 Button {
                     Layout.fillWidth: true
                     text: darkTheme ? "☼   Light appearance" : "☾   Dark appearance"
-
-                    onClicked: window.darkTheme = !window.darkTheme
+                    onClicked: darkTheme = !darkTheme
 
                     background: Rectangle {
                         radius: 8
@@ -197,175 +243,130 @@ ApplicationWindow {
                 }
 
                 Text {
-                    text: "NEXUS-CALC  •  v0.2.0"
+                    text: "NEXUS-CALC  •  v0.3.0"
                     color: mutedColor
                     font.pixelSize: 10
                 }
             }
         }
 
-        // Main workspace
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.margins: 26
-            spacing: 20
+            Layout.margins: 27
+            spacing: 19
 
             RowLayout {
                 Layout.fillWidth: true
 
                 ColumnLayout {
-                    spacing: 4
+                    spacing: 3
 
                     Text {
-                        text: "Scientific Calculator"
+                        text: ["Scientific Calculator", "Equation Solver",
+                               "Symbolic Algebra", "Calculus"][currentPage]
                         color: foregroundColor
                         font.pixelSize: 25
                         font.bold: true
                     }
 
                     Text {
-                        text: "Advanced mathematical workspace"
+                        text: ["Numerical calculations and scientific functions",
+                               "Solve symbolic equations in one variable",
+                               "Simplify, expand and factor expressions",
+                               "Differentiation, integration and limits"][currentPage]
                         color: mutedColor
                         font.pixelSize: 12
                     }
                 }
 
-                Item {
-                    Layout.fillWidth: true
-                }
+                Item { Layout.fillWidth: true }
 
                 Rectangle {
                     radius: 8
                     color: secondaryColor
-                    implicitWidth: 105
-                    implicitHeight: 34
+                    width: 112
+                    height: 34
 
                     Text {
                         anchors.centerIn: parent
                         text: "●  ENGINE READY"
-                        color: "#39C99A"
+                        color: "#35C99A"
                         font.pixelSize: 9
                         font.bold: true
                     }
                 }
             }
 
-            RowLayout {
+            Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 20
+                radius: 16
+                color: panelColor
+                border.color: borderColor
 
-                // Calculator panel
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumWidth: 520
-                    radius: 16
-                    color: panelColor
-                    border.color: borderColor
+                StackLayout {
+                    anchors.fill: parent
+                    anchors.margins: 25
+                    currentIndex: window.currentPage
 
+                    // PAGE 1: CALCULATOR
                     ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 22
-                        spacing: 18
+                        spacing: 16
 
-                        RowLayout {
-                            Layout.fillWidth: true
-
-                            Text {
-                                text: "EXPRESSION"
-                                color: mutedColor
-                                font.pixelSize: 10
-                                font.bold: true
-                                font.letterSpacing: 1.4
-                            }
-
-                            Item {
-                                Layout.fillWidth: true
-                            }
-
-                            Text {
-                                text: "RAD"
-                                color: accentColor
-                                font.pixelSize: 10
-                                font.bold: true
-                            }
+                        Text {
+                            text: "NUMERICAL EXPRESSION"
+                            color: mutedColor
+                            font.pixelSize: 10
+                            font.bold: true
+                            font.letterSpacing: 1.3
                         }
 
-                        TextField {
-                            id: inputField
-
+                        InputField {
+                            id: calculatorInput
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 65
-
-                            placeholderText: "Enter a mathematical expression..."
-                            color: foregroundColor
-                            placeholderTextColor: mutedColor
+                            Layout.preferredHeight: 62
                             font.pixelSize: 22
-                            selectByMouse: true
-
-                            background: Rectangle {
-                                radius: 10
-                                color: secondaryColor
-                                border.color: inputField.activeFocus
-                                             ? accentColor : borderColor
-                            }
-
+                            placeholderText: "مثال: sin(pi/2) + sqrt(25)"
                             onTextChanged: window.expression = text
-                            onAccepted: window.runCalculation()
+                            onAccepted: window.runCalculator()
                         }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-
-                            Text {
-                                text: "RESULT"
-                                color: mutedColor
-                                font.pixelSize: 10
-                                font.bold: true
-                                font.letterSpacing: 1.4
-                            }
-
-                            Item {
-                                Layout.fillWidth: true
-                            }
-
-                            Text {
-                                text: "DECIMAL"
-                                color: mutedColor
-                                font.pixelSize: 9
-                            }
+                        Text {
+                            text: "RESULT"
+                            color: mutedColor
+                            font.pixelSize: 10
+                            font.bold: true
+                            font.letterSpacing: 1.3
                         }
 
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 105
                             radius: 11
-                            color: darkTheme ? "#0D1728" : "#F5F7FC"
-                            border.color: borderColor
+                            color: secondaryColor
 
                             ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: 17
+                                anchors.margins: 16
                                 spacing: 5
 
                                 Text {
-                                    id: resultLabel
+                                    id: outputLabel
                                     Layout.fillWidth: true
                                     text: "0"
                                     color: accentColor
-                                    font.pixelSize: 34
+                                    font.pixelSize: 32
                                     font.bold: true
                                     horizontalAlignment: Text.AlignRight
                                     elide: Text.ElideLeft
                                 }
 
                                 Text {
-                                    id: errorLabel
+                                    id: statusLabel
                                     Layout.fillWidth: true
                                     text: ""
-                                    color: "#F07878"
+                                    color: mutedColor
                                     font.pixelSize: 11
                                     horizontalAlignment: Text.AlignRight
                                     wrapMode: Text.Wrap
@@ -377,66 +378,41 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             columns: 5
-                            rowSpacing: 10
-                            columnSpacing: 10
+                            rowSpacing: 9
+                            columnSpacing: 9
 
                             Repeater {
                                 model: [
-                                    ["sin(", true], ["cos(", true],
-                                    ["tan(", true], ["sqrt(", true],
-                                    ["^", true],
-
-                                    ["(", true], [")", true],
-                                    ["pi", true], ["e", true],
-                                    ["÷", true],
-
-                                    ["7", false], ["8", false],
-                                    ["9", false], ["⌫", true],
-                                    ["×", true],
-
-                                    ["4", false], ["5", false],
-                                    ["6", false], ["C", true],
-                                    ["−", true],
-
-                                    ["1", false], ["2", false],
-                                    ["3", false], ["%", true],
-                                    ["+", true],
-
-                                    ["0", false], [".", false],
-                                    ["00", false], ["=", true],
-                                    ["ENTER", true]
+                                    "sin(", "cos(", "tan(", "sqrt(", "^",
+                                    "(", ")", "pi", "e", "/",
+                                    "7", "8", "9", "⌫", "*",
+                                    "4", "5", "6", "C", "-",
+                                    "1", "2", "3", "%", "+",
+                                    "0", ".", "00", "=", "ENTER"
                                 ]
 
                                 delegate: Button {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    Layout.minimumHeight: 49
-
-                                    text: modelData[0]
-
-                                    property bool special: modelData[1]
+                                    Layout.minimumHeight: 43
+                                    text: modelData
 
                                     background: Rectangle {
-                                        radius: 9
-                                        color: text === "=" || text === "ENTER"
+                                        radius: 8
+                                        color: ["=", "ENTER"].includes(text)
                                                ? accentColor
-                                               : (text === "C"
-                                                  ? (darkTheme ? "#482B3A" : "#FBE8EE")
-                                                  : (special
-                                                     ? secondaryColor
-                                                     : (darkTheme ? "#1A263A" : "#F1F4F9")))
+                                               : text === "C"
+                                                 ? (darkTheme ? "#482B3A" : "#FBE8EE")
+                                                 : secondaryColor
                                         border.color: borderColor
-                                        border.width: 1
                                     }
 
                                     contentItem: Text {
                                         text: parent.text
-                                        color: parent.text === "=" || parent.text === "ENTER"
+                                        color: ["=", "ENTER"].includes(parent.text)
                                                ? "white"
-                                               : (parent.text === "C"
-                                                  ? "#F07898"
-                                                  : foregroundColor)
-                                        font.pixelSize: parent.text.length > 3 ? 12 : 17
+                                               : parent.text === "C" ? "#F07898" : foregroundColor
+                                        font.pixelSize: parent.text.length > 3 ? 11 : 16
                                         font.bold: true
                                         horizontalAlignment: Text.AlignHCenter
                                         verticalAlignment: Text.AlignVCenter
@@ -444,154 +420,346 @@ ApplicationWindow {
 
                                     onClicked: {
                                         let key = text
-
                                         if (key === "C") {
-                                            window.clearInput()
+                                            window.clearCalculator()
                                         } else if (key === "⌫") {
                                             window.expression = window.expression.slice(0, -1)
-                                            inputField.text = window.expression
+                                            calculatorInput.text = window.expression
                                         } else if (key === "=" || key === "ENTER") {
-                                            window.runCalculation()
+                                            window.runCalculator()
                                         } else {
-                                            if (key === "×")
-                                                key = "*"
-                                            else if (key === "÷")
-                                                key = "/"
-                                            else if (key === "−")
-                                                key = "-"
-
                                             window.appendText(key)
                                         }
                                     }
                                 }
                             }
                         }
+                    }
+
+                    // PAGE 2: EQUATION SOLVER
+                    ColumnLayout {
+                        spacing: 17
 
                         Text {
-                            text: "Supported: +  −  ×  ÷  ^  sin  cos  tan  sqrt  log  ln  pi  e"
+                            text: "EQUATION"
                             color: mutedColor
                             font.pixelSize: 10
-                            wrapMode: Text.Wrap
+                            font.bold: true
+                        }
+
+                        InputField {
+                            id: equationInput
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 58
+                            placeholderText: "مثال: x^2 - 5*x + 6 = 0"
+                        }
+
+                        Text {
+                            text: "UNKNOWN VARIABLE"
+                            color: mutedColor
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+
+                        InputField {
+                            id: equationVariable
+                            Layout.preferredWidth: 220
+                            text: "x"
+                            placeholderText: "x"
+                        }
+
+                        ActionButton {
+                            text: "SOLVE EQUATION"
+                            Layout.preferredWidth: 220
+                            Layout.preferredHeight: 48
+                            onClicked: window.runOperation(
+                                "solve", equationInput.text,
+                                equationVariable.text, "")
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 12
+                            color: secondaryColor
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 20
+
+                                Text {
+                                    text: "SOLUTION"
+                                    color: mutedColor
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: outputLabel.text
+                                    color: accentColor
+                                    font.pixelSize: 25
+                                    font.bold: true
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: statusLabel.text
+                                    color: statusLabel.color
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Item { Layout.fillHeight: true }
+                            }
                         }
                     }
-                }
 
-                // History panel
-                Rectangle {
-                    Layout.preferredWidth: 285
-                    Layout.fillHeight: true
-                    radius: 16
-                    color: panelColor
-                    border.color: borderColor
-
+                    // PAGE 3: SYMBOLIC ALGEBRA
                     ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 18
-                        spacing: 16
+                        spacing: 17
+
+                        Text {
+                            text: "MATHEMATICAL EXPRESSION"
+                            color: mutedColor
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+
+                        InputField {
+                            id: algebraInput
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 58
+                            placeholderText: "مثال: (x + 2)^2 - x^2"
+                        }
+
+                        Text {
+                            text: "SELECT OPERATION"
+                            color: mutedColor
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 3
+                            rowSpacing: 12
+                            columnSpacing: 12
+
+                            ActionButton {
+                                text: "SIMPLIFY"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 52
+                                onClicked: window.runOperation("simplify", algebraInput.text, "x", "")
+                            }
+
+                            ActionButton {
+                                text: "EXPAND"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 52
+                                buttonColor: "#536FBA"
+                                onClicked: window.runOperation("expand", algebraInput.text, "x", "")
+                            }
+
+                            ActionButton {
+                                text: "FACTOR"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 52
+                                buttonColor: "#397F78"
+                                onClicked: window.runOperation("factor", algebraInput.text, "x", "")
+                            }
+
+                            ActionButton {
+                                text: "EVALUATE"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 52
+                                buttonColor: "#6656A5"
+                                onClicked: window.runOperation("evaluate", algebraInput.text, "x", "")
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 12
+                            color: secondaryColor
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 20
+
+                                Text {
+                                    text: "OUTPUT"
+                                    color: mutedColor
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: outputLabel.text
+                                    color: accentColor
+                                    font.pixelSize: 25
+                                    font.bold: true
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: statusLabel.text
+                                    color: statusLabel.color
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Item { Layout.fillHeight: true }
+                            }
+                        }
+                    }
+
+                    // PAGE 4: CALCULUS
+                    ColumnLayout {
+                        spacing: 13
+
+                        Text {
+                            text: "FUNCTION"
+                            color: mutedColor
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+
+                        InputField {
+                            id: calculusInput
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 54
+                            placeholderText: "مثال: x^3 + 2*x^2 + sin(x)"
+                        }
 
                         RowLayout {
                             Layout.fillWidth: true
 
-                            Text {
-                                text: "History"
-                                color: foregroundColor
-                                font.pixelSize: 17
-                                font.bold: true
-                            }
-
-                            Item {
+                            ColumnLayout {
                                 Layout.fillWidth: true
+                                Text {
+                                    text: "VARIABLE"
+                                    color: mutedColor
+                                    font.pixelSize: 10
+                                }
+                                InputField {
+                                    id: calculusVariable
+                                    Layout.fillWidth: true
+                                    text: "x"
+                                }
                             }
 
-                            Button {
-                                text: "Clear"
-                                flat: true
-                                onClicked: backend.clearHistory()
-
-                                contentItem: Text {
-                                    text: parent.text
-                                    color: accentColor
-                                    font.pixelSize: 11
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: "ORDER / LIMIT POINT"
+                                    color: mutedColor
+                                    font.pixelSize: 10
+                                }
+                                InputField {
+                                    id: calculusParameter
+                                    Layout.fillWidth: true
+                                    text: "1"
                                 }
                             }
                         }
 
-                        Rectangle {
+                        GridLayout {
                             Layout.fillWidth: true
-                            height: 1
-                            color: borderColor
+                            columns: 3
+                            rowSpacing: 10
+                            columnSpacing: 10
+
+                            ActionButton {
+                                text: "DERIVATIVE"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 48
+                                onClicked: window.runOperation(
+                                    "differentiate", calculusInput.text,
+                                    calculusVariable.text, calculusParameter.text)
+                            }
+
+                            ActionButton {
+                                text: "INTEGRAL"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 48
+                                buttonColor: "#397F78"
+                                onClicked: window.runOperation(
+                                    "integrate", calculusInput.text,
+                                    calculusVariable.text, "")
+                            }
+
+                            ActionButton {
+                                text: "LIMIT"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 48
+                                buttonColor: "#6656A5"
+                                onClicked: window.runOperation(
+                                    "limit", calculusInput.text,
+                                    calculusVariable.text, calculusParameter.text)
+                            }
                         }
 
-                        ListView {
+                        Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            clip: true
-                            spacing: 10
+                            radius: 12
+                            color: secondaryColor
 
-                            model: backend.history
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 20
 
-                            delegate: Rectangle {
-                                width: ListView.view.width
-                                height: 76
-                                radius: 9
-                                color: secondaryColor
-
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    anchors.margins: 12
-                                    spacing: 7
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: modelData.expression
-                                        color: mutedColor
-                                        font.pixelSize: 11
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: "= " + modelData.result
-                                        color: foregroundColor
-                                        font.pixelSize: 16
-                                        font.bold: true
-                                        elide: Text.ElideRight
-                                    }
+                                Text {
+                                    text: "RESULT"
+                                    color: mutedColor
+                                    font.pixelSize: 10
+                                    font.bold: true
                                 }
 
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: {
-                                        window.expression = modelData.expression
-                                        inputField.text = window.expression
-                                        resultLabel.text = modelData.result
-                                    }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: outputLabel.text
+                                    color: accentColor
+                                    font.pixelSize: 25
+                                    font.bold: true
+                                    wrapMode: Text.Wrap
                                 }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: statusLabel.text
+                                    color: statusLabel.color
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Item { Layout.fillHeight: true }
                             }
-
-                            Text {
-                                anchors.centerIn: parent
-                                visible: backend.history.length === 0
-                                text: "No calculations yet"
-                                color: mutedColor
-                                font.pixelSize: 12
-                            }
-                        }
-
-                        Rectangle {
-                            Layout.fillWidth: true
-                            height: 1
-                            color: borderColor
-                        }
-
-                        Text {
-                            text: "Calculation history is stored for this session."
-                            color: mutedColor
-                            font.pixelSize: 10
-                            wrapMode: Text.Wrap
-                            Layout.fillWidth: true
                         }
                     }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Text {
+                    text: "NEXUS-CALC  /  Scientific Computing Environment"
+                    color: mutedColor
+                    font.pixelSize: 10
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Text {
+                    text: "SymPy  •  Python  •  PySide6"
+                    color: mutedColor
+                    font.pixelSize: 10
                 }
             }
         }
